@@ -1,0 +1,415 @@
+{
+  "name": "MusicGPT Docker AI Content to Audio",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger-1",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "content_type",
+              "value": "blog_post"
+            },
+            {
+              "name": "mood",
+              "value": "energetic"
+            },
+            {
+              "name": "topic",
+              "value": "productivity and motivation"
+            },
+            {
+              "name": "target_audience",
+              "value": "young professionals"
+            },
+            {
+              "name": "duration",
+              "value": "20"
+            }
+          ]
+        }
+      },
+      "id": "input-params-1",
+      "name": "Set AI Content Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AI Content Analysis and Music Prompt Generation\nconst contentType = $input.item.json.content_type;\nconst mood = $input.item.json.mood;\nconst topic = $input.item.json.topic;\nconst audience = $input.item.json.target_audience;\nconst duration = parseInt($input.item.json.duration);\n\n// Mood to music style mapping\nconst moodMapping = {\n  'energetic': 'upbeat electronic dance music with driving beats',\n  'relaxing': 'ambient chill-out music with soft synthesizers',\n  'inspiring': 'uplifting orchestral music with crescendo moments',\n  'focus': 'minimal techno with steady rhythms',\n  'creative': 'experimental electronic with layered textures',\n  'professional': 'corporate background music with subtle melodies'\n};\n\n// Topic to music genre mapping\nconst topicMapping = {\n  'productivity': 'motivational background music',\n  'technology': 'futuristic electronic soundscape',\n  'health': 'organic acoustic elements with gentle flow',\n  'business': 'professional ambient music',\n  'education': 'light classical with modern elements',\n  'lifestyle': 'contemporary pop instrumental'\n};\n\n// Audience to style mapping\nconst audienceMapping = {\n  'young professionals': 'modern and sophisticated',\n  'students': 'energetic and contemporary',\n  'entrepreneurs': 'dynamic and inspiring',\n  'creatives': 'experimental and artistic',\n  'general audience': 'accessible and mainstream'\n};\n\n// Generate music prompt based on AI analysis\nlet musicStyle = moodMapping[mood] || 'ambient background music';\nlet topicStyle = topicMapping[topic.split(' ')[0]] || 'neutral instrumental';\nlet audienceStyle = audienceMapping[audience] || 'accessible';\n\nconst musicPrompt = `${musicStyle}, ${topicStyle}, ${audienceStyle} style, perfect for ${contentType} about ${topic}`;\n\n// Set generation parameters based on content analysis\nlet temperature = 1.0;\nlet top_k = 250;\nlet cfg_coef = 3.0;\n\n// Adjust parameters based on mood\nif (mood === 'relaxing') {\n  temperature = 0.8;\n  cfg_coef = 2.5;\n} else if (mood === 'energetic') {\n  temperature = 1.2;\n  cfg_coef = 3.5;\n}\n\nreturn {\n  json: {\n    original_content_type: contentType,\n    original_mood: mood,\n    original_topic: topic,\n    original_audience: audience,\n    music_prompt: musicPrompt,\n    generation_params: {\n      prompt: musicPrompt,\n      duration: duration,\n      temperature: temperature,\n      top_k: top_k,\n      top_p: 0.0,\n      cfg_coef: cfg_coef\n    },\n    analysis: {\n      mood_detected: mood,\n      style_recommendation: audienceStyle,\n      music_genre: musicStyle.split(' ')[0]\n    }\n  }\n};"
+      },
+      "id": "ai-analysis-1",
+      "name": "AI Content Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://musicgpt-api-wrapper:8643/api/generate",
+        "options": {
+          "bodyContentType": "json",
+          "jsonBody": "={{ JSON.stringify($json.generation_params) }}"
+        }
+      },
+      "id": "start-generation-1",
+      "name": "Start Audio Generation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "success-condition-1",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-success-1",
+      "name": "Check Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "amount": 8,
+        "unit": "seconds"
+      },
+      "id": "wait-initial-1",
+      "name": "Wait 8 seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [1340, 180]
+    },
+    {
+      "parameters": {
+        "url": "=http://musicgpt-api-wrapper:8643/api/status/{{ $('Start Audio Generation').item.json.requestId }}",
+        "options": {}
+      },
+      "id": "check-status-1",
+      "name": "Check Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1560, 180]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "completion-condition-1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "caseSensitive": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "is-completed-1",
+      "name": "Is Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1780, 180]
+    },
+    {
+      "parameters": {
+        "url": "=http://musicgpt-api-wrapper:8643{{ $json.audioUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "download-audio-1",
+      "name": "Download Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [2000, 60]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "success",
+              "value": "true"
+            },
+            {
+              "name": "message",
+              "value": "=AI Content successfully converted to audio: {{ $('Check Status').item.json.audioFile }}"
+            },
+            {
+              "name": "content_type",
+              "value": "={{ $('AI Content Analysis').item.json.original_content_type }}"
+            },
+            {
+              "name": "topic",
+              "value": "={{ $('AI Content Analysis').item.json.original_topic }}"
+            },
+            {
+              "name": "mood",
+              "value": "={{ $('AI Content Analysis').item.json.original_mood }}"
+            },
+            {
+              "name": "music_prompt",
+              "value": "={{ $('AI Content Analysis').item.json.music_prompt }}"
+            },
+            {
+              "name": "audioFile",
+              "value": "={{ $('Check Status').item.json.audioFile }}"
+            },
+            {
+              "name": "requestId",
+              "value": "={{ $('Check Status').item.json.requestId }}"
+            },
+            {
+              "name": "downloadUrl",
+              "value": "=http://musicgpt-api-wrapper:8643{{ $('Check Status').item.json.audioUrl }}"
+            },
+            {
+              "name": "duration",
+              "value": "={{ $('Check Status').item.json.duration }}"
+            },
+            {
+              "name": "ai_analysis",
+              "value": "={{ JSON.stringify($('AI Content Analysis').item.json.analysis) }}"
+            }
+          ]
+        }
+      },
+      "id": "success-result-1",
+      "name": "AI Content Success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [2220, 60]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "success",
+              "value": "false"
+            },
+            {
+              "name": "error",
+              "value": "Generation failed"
+            },
+            {
+              "name": "message",
+              "value": "=AI Content to audio generation failed: {{ $json.message || 'Unknown error' }}"
+            }
+          ]
+        }
+      },
+      "id": "error-result-1",
+      "name": "Error Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [1340, 420]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "success",
+              "value": "false"
+            },
+            {
+              "name": "error",
+              "value": "Still generating"
+            },
+            {
+              "name": "message",
+              "value": "=AI Content audio still generating. Progress: {{ $json.progress }}%. Please wait and try again."
+            },
+            {
+              "name": "status",
+              "value": "={{ $json.status }}"
+            },
+            {
+              "name": "progress",
+              "value": "={{ $json.progress }}"
+            },
+            {
+              "name": "requestId",
+              "value": "={{ $json.requestId }}"
+            },
+            {
+              "name": "content_info",
+              "value": "={{ JSON.stringify($('AI Content Analysis').item.json) }}"
+            }
+          ]
+        }
+      },
+      "id": "still-generating-1",
+      "name": "Still Generating",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [2000, 300]
+    }
+  ],
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Set AI Content Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set AI Content Parameters": {
+      "main": [
+        [
+          {
+            "node": "AI Content Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Content Analysis": {
+      "main": [
+        [
+          {
+            "node": "Start Audio Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Audio Generation": {
+      "main": [
+        [
+          {
+            "node": "Check Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Success": {
+      "main": [
+        [
+          {
+            "node": "Wait 8 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 8 seconds": {
+      "main": [
+        [
+          {
+            "node": "Check Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Status": {
+      "main": [
+        [
+          {
+            "node": "Is Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Completed?": {
+      "main": [
+        [
+          {
+            "node": "Download Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Still Generating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Audio": {
+      "main": [
+        [
+          {
+            "node": "AI Content Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-06-17T15:35:00.000Z",
+  "versionId": "docker-ai-1.0"
+}

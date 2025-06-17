@@ -1,0 +1,541 @@
+{
+  "name": "MusicGPT - AI Audio Generation from Content",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-node",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "prompt",
+              "value": "={{ $json[0].message.content.prompt }}"
+            },
+            {
+              "name": "title", 
+              "value": "={{ $json[0].message.content.title }}"
+            },
+            {
+              "name": "tags",
+              "value": "={{ $json[0].message.content.tags }}"
+            },
+            {
+              "name": "mood",
+              "value": "={{ $json[0].message.content.mood }}"
+            },
+            {
+              "name": "instruments",
+              "value": "={{ $json[0].message.content.instruments.join(', ') }}"
+            },
+            {
+              "name": "duration",
+              "value": "30"
+            },
+            {
+              "name": "temperature",
+              "value": "1.0"
+            },
+            {
+              "name": "top_k",
+              "value": "250"
+            },
+            {
+              "name": "top_p",
+              "value": "0.0"
+            }
+          ]
+        }
+      },
+      "id": "extract-content",
+      "name": "Extract Content Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8643/api/generate",
+        "options": {
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"prompt\": \"{{ $json.prompt }}\",\n  \"duration\": {{ $json.duration }},\n  \"temperature\": {{ $json.temperature }},\n  \"top_k\": {{ $json.top_k }},\n  \"top_p\": {{ $json.top_p }}\n}"
+      },
+      "id": "start-generation",
+      "name": "Start Audio Generation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "requestId",
+              "value": "={{ $json.requestId }}"
+            },
+            {
+              "name": "statusUrl",
+              "value": "={{ $json.statusUrl }}"
+            },
+            {
+              "name": "status",
+              "value": "={{ $json.status }}"
+            },
+            {
+              "name": "originalTitle",
+              "value": "={{ $('Extract Content Parameters').item.json.title }}"
+            },
+            {
+              "name": "originalTags",
+              "value": "={{ $('Extract Content Parameters').item.json.tags }}"
+            },
+            {
+              "name": "originalMood",
+              "value": "={{ $('Extract Content Parameters').item.json.mood }}"
+            },
+            {
+              "name": "originalInstruments",
+              "value": "={{ $('Extract Content Parameters').item.json.instruments }}"
+            }
+          ]
+        }
+      },
+      "id": "store-request-info",
+      "name": "Store Request Info",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "id": "initial-wait",
+      "name": "Initial Wait (10s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.statusUrl }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "check-status",
+      "name": "Check Generation Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equal",
+              "value2": "completed"
+            }
+          ]
+        }
+      },
+      "id": "is-completed",
+      "name": "Is Generation Complete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "retry-wait",
+      "name": "Wait Before Retry (5s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=http://localhost:8643{{ $json.audioUrl }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "download-audio",
+      "name": "Download Generated Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "result",
+              "value": "✅ Audio generation completed successfully!"
+            },
+            {
+              "name": "title",
+              "value": "={{ $('Store Request Info').item.json.originalTitle }}"
+            },
+            {
+              "name": "tags",
+              "value": "={{ $('Store Request Info').item.json.originalTags }}"
+            },
+            {
+              "name": "mood",
+              "value": "={{ $('Store Request Info').item.json.originalMood }}"
+            },
+            {
+              "name": "instruments",
+              "value": "={{ $('Store Request Info').item.json.originalInstruments }}"
+            },
+            {
+              "name": "requestId",
+              "value": "={{ $json.requestId }}"
+            },
+            {
+              "name": "audioFile",
+              "value": "={{ $json.audioFile }}"
+            },
+            {
+              "name": "audioUrl",
+              "value": "={{ $json.audioUrl }}"
+            },
+            {
+              "name": "downloadUrl",
+              "value": "=http://localhost:8643{{ $json.audioUrl }}"
+            },
+            {
+              "name": "directUrl",
+              "value": "=http://localhost:8642/api/audios/{{ $json.audioFile }}"
+            },
+            {
+              "name": "progress",
+              "value": "={{ $json.progress }}%"
+            },
+            {
+              "name": "completedAt",
+              "value": "={{ $json.completedAt }}"
+            }
+          ],
+          "number": [
+            {
+              "name": "durationSeconds",
+              "value": "={{ $('Extract Content Parameters').item.json.duration }}"
+            }
+          ]
+        }
+      },
+      "id": "success-result",
+      "name": "Success - Audio Ready",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $('Store Request Info').item.json.retryCount || 0 }}",
+              "operation": "smaller",
+              "value2": 12
+            }
+          ]
+        }
+      },
+      "id": "should-retry",
+      "name": "Should Retry? (Max 12 attempts)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "result",
+              "value": "❌ Audio generation failed or timed out"
+            },
+            {
+              "name": "status",
+              "value": "={{ $json.status || 'timeout' }}"
+            },
+            {
+              "name": "error",
+              "value": "={{ $json.error || 'Generation exceeded maximum retry attempts (2 minutes)' }}"
+            },
+            {
+              "name": "requestId",
+              "value": "={{ $('Store Request Info').item.json.requestId }}"
+            },
+            {
+              "name": "title",
+              "value": "={{ $('Store Request Info').item.json.originalTitle }}"
+            }
+          ]
+        }
+      },
+      "id": "error-result",
+      "name": "Error - Generation Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "number": [
+            {
+              "name": "retryCount",
+              "value": "={{ ($('Store Request Info').item.json.retryCount || 0) + 1 }}"
+            }
+          ]
+        }
+      },
+      "id": "increment-retry",
+      "name": "Increment Retry Counter",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        600
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Content Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Content Parameters": {
+      "main": [
+        [
+          {
+            "node": "Start Audio Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Audio Generation": {
+      "main": [
+        [
+          {
+            "node": "Store Request Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Request Info": {
+      "main": [
+        [
+          {
+            "node": "Initial Wait (10s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initial Wait (10s)": {
+      "main": [
+        [
+          {
+            "node": "Check Generation Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Generation Status": {
+      "main": [
+        [
+          {
+            "node": "Is Generation Complete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Generation Complete?": {
+      "main": [
+        [
+          {
+            "node": "Download Generated Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Should Retry? (Max 12 attempts)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Retry (5s)": {
+      "main": [
+        [
+          {
+            "node": "Check Generation Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Generated Audio": {
+      "main": [
+        [
+          {
+            "node": "Success - Audio Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Retry? (Max 12 attempts)": {
+      "main": [
+        [
+          {
+            "node": "Increment Retry Counter",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error - Generation Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Retry Counter": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Retry (5s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "Manual Trigger": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": {
+            "prompt": "Create a 30-second upbeat instrumental track for a children's clothing video. Use cheerful piano, playful xylophone, and gentle acoustic guitar to convey warmth and joy. Aim for a tempo of 100 BPM, ensuring it's engaging yet calming.",
+            "title": "Joyful Dress Melody",
+            "tags": "english, children, instrumental, acoustic, upbeat",
+            "mood": "happy/playful",
+            "instruments": [
+              "piano",
+              "xylophone", 
+              "acoustic guitar"
+            ]
+          },
+          "refusal": null,
+          "annotations": []
+        },
+        "logprobs": null,
+        "finish_reason": "stop"
+      }
+    ]
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": {
+      "errorWorkflow": {
+        "executeWorkflow": true,
+        "workflowId": ""
+      }
+    }
+  },
+  "staticData": {},
+  "tags": ["musicgpt", "ai-audio", "content-generation"],
+  "triggerCount": 0,
+  "updatedAt": "2024-06-17T17:30:00.000Z",
+  "versionId": "2.0.0"
+}

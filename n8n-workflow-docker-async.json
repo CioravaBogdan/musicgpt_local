@@ -1,0 +1,374 @@
+{
+  "name": "MusicGPT Docker Async Complete",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f4b3c1e5-8e2a-4c9b-9f1d-2a3b4c5d6e7f",
+      "name": "When clicking 'Test workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "prompt",
+              "value": "upbeat electronic dance music with heavy bass"
+            },
+            {
+              "name": "duration",
+              "value": "15"
+            },
+            {
+              "name": "temperature",
+              "value": "1.0"
+            },
+            {
+              "name": "top_k",
+              "value": "250"
+            },
+            {
+              "name": "top_p",
+              "value": "0.0"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-5e6f-7g8h-9i0j-1k2l3m4n5o6p",
+      "name": "Set Generation Parameters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://musicgpt-api-wrapper:8643/api/generate",
+        "options": {
+          "bodyContentType": "json",
+          "jsonBody": "={\"prompt\": \"{{ $json.prompt }}\", \"options\": {\"duration\": {{ $json.duration }}, \"temperature\": {{ $json.temperature }}, \"top_k\": {{ $json.top_k }}, \"top_p\": {{ $json.top_p }}, \"cfg_coef\": 3.0}}"
+        }
+      },
+      "id": "b2c3d4e5-6f7g-8h9i-0j1k-2l3m4n5o6p7q",
+      "name": "Start Audio Generation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c3d4e5f6-7g8h-9i0j-1k2l-3m4n5o6p7q8r",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d4e5f6g7-8h9i-0j1k-2l3m-4n5o6p7q8r9s",
+      "name": "Check Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "e5f6g7h8-9i0j-1k2l-3m4n-5o6p7q8r9s0t",
+      "name": "Wait 5 seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [1120, 180]
+    },
+    {
+      "parameters": {
+        "url": "=http://musicgpt-api-wrapper:8643/api/status/{{ $('Start Audio Generation').item.json.requestId }}",
+        "options": {}
+      },
+      "id": "f6g7h8i9-0j1k-2l3m-4n5o-6p7q8r9s0t1u",
+      "name": "Check Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1340, 180]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "g7h8i9j0-1k2l-3m4n-5o6p-7q8r9s0t1u2v",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "caseSensitive": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "h8i9j0k1-2l3m-4n5o-6p7q-8r9s0t1u2v3w",
+      "name": "Is Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1560, 180]
+    },
+    {
+      "parameters": {
+        "url": "=http://musicgpt-api-wrapper:8643{{ $json.audioUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "i9j0k1l2-3m4n-5o6p-7q8r-9s0t1u2v3w4x",
+      "name": "Download Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1780, 60]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "success",
+              "value": "true"
+            },
+            {
+              "name": "message",
+              "value": "=Audio generated successfully: {{ $('Check Status').item.json.audioFile }}"
+            },
+            {
+              "name": "audioFile",
+              "value": "={{ $('Check Status').item.json.audioFile }}"
+            },
+            {
+              "name": "requestId",
+              "value": "={{ $('Check Status').item.json.requestId }}"
+            },
+            {
+              "name": "downloadUrl",
+              "value": "=http://musicgpt-api-wrapper:8643{{ $('Check Status').item.json.audioUrl }}"
+            },
+            {
+              "name": "prompt",
+              "value": "={{ $('Check Status').item.json.prompt }}"
+            },
+            {
+              "name": "duration",
+              "value": "={{ $('Check Status').item.json.duration }}"
+            }
+          ]
+        }
+      },
+      "id": "j0k1l2m3-4n5o-6p7q-8r9s-0t1u2v3w4x5y",
+      "name": "Success Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [2000, 60]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "success",
+              "value": "false"
+            },
+            {
+              "name": "error",
+              "value": "Audio generation failed"
+            },
+            {
+              "name": "message",
+              "value": "=Generation request failed: {{ $json.message || 'Unknown error' }}"
+            }
+          ]
+        }
+      },
+      "id": "k1l2m3n4-5o6p-7q8r-9s0t-1u2v3w4x5y6z",
+      "name": "Error Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [1120, 420]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "success",
+              "value": "false"
+            },
+            {
+              "name": "error",
+              "value": "Still generating"
+            },
+            {
+              "name": "message",
+              "value": "=Audio still generating. Progress: {{ $json.progress }}%. Please wait and try again."
+            },
+            {
+              "name": "status",
+              "value": "={{ $json.status }}"
+            },
+            {
+              "name": "progress",
+              "value": "={{ $json.progress }}"
+            },
+            {
+              "name": "requestId",
+              "value": "={{ $json.requestId }}"
+            }
+          ]
+        }
+      },
+      "id": "l2m3n4o5-6p7q-8r9s-0t1u-2v3w4x5y6z7a",
+      "name": "Still Generating",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [1780, 300]
+    }
+  ],
+  "connections": {
+    "When clicking 'Test workflow'": {
+      "main": [
+        [
+          {
+            "node": "Set Generation Parameters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Generation Parameters": {
+      "main": [
+        [
+          {
+            "node": "Start Audio Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Audio Generation": {
+      "main": [
+        [
+          {
+            "node": "Check Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Success": {
+      "main": [
+        [
+          {
+            "node": "Wait 5 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5 seconds": {
+      "main": [
+        [
+          {
+            "node": "Check Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Status": {
+      "main": [
+        [
+          {
+            "node": "Is Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Completed?": {
+      "main": [
+        [
+          {
+            "node": "Download Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Still Generating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Audio": {
+      "main": [
+        [
+          {
+            "node": "Success Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-06-17T15:30:00.000Z",
+  "versionId": "docker-1.0"
+}

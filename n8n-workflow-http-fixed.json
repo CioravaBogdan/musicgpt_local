@@ -1,0 +1,146 @@
+{
+  "meta": {
+    "instanceId": "17ba2a5065371f2b34e6a9b14b5e7b4a00b9f00bb6e4e64b3e3cac7bcee12a7"
+  },
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "bc9de9e4-acd9-404e-b87a-0a8915b21b8c",
+      "name": "When clicking \"Execute Workflow\"",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Create a 30-second upbeat instrumental track for a children's clothing video. Use cheerful piano, playful xylophone, and gentle acoustic guitar to convey warmth and joy. Aim for a tempo of 100 BPM, ensuring it's engaging yet calming."
+      },
+      "id": "3c8f4a5b-1234-5678-9abc-def012345678",
+      "name": "Generează Prompt Muzical",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:8643/api/generate",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyContentType": "json",
+        "jsonBody": "={\n  \"prompt\": \"{{ $node[\"Generează Prompt Muzical\"].json[\"prompt\"] }}\",\n  \"duration\": 30\n}",
+        "options": {
+          "timeout": 180000,
+          "retry": {
+            "enabled": true,
+            "maxRetries": 3,
+            "retryInterval": 5000
+          }
+        }
+      },
+      "id": "7f8e9d0a-1b2c-3e4f-5g6h-7i8j9k0l1m2n",
+      "name": "HTTP Request - Generează Audio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "audio_url",
+              "name": "audio_url",
+              "value": "={{ $json.audioUrl }}",
+              "type": "string"
+            },
+            {
+              "id": "audio_file",
+              "name": "audio_file", 
+              "value": "={{ $json.audioFile }}",
+              "type": "string"
+            },
+            {
+              "id": "prompt_used",
+              "name": "prompt_used",
+              "value": "={{ $json.prompt }}",
+              "type": "string"
+            },
+            {
+              "id": "generation_status",
+              "name": "generation_status",
+              "value": "={{ $json.success ? 'SUCCESS' : 'FAILED' }}",
+              "type": "string"
+            },
+            {
+              "id": "duration",
+              "name": "duration",
+              "value": "={{ $json.duration }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2e3f4g5h-6i7j-8k9l-0m1n-2o3p4q5r6s7t",
+      "name": "Procesează Rezultat Audio",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.2,
+      "position": [1180, 300]
+    }
+  ],
+  "connections": {
+    "When clicking \"Execute Workflow\"": {
+      "main": [
+        [
+          {
+            "node": "Generează Prompt Muzical",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generează Prompt Muzical": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Generează Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Generează Audio": {
+      "main": [
+        [
+          {
+            "node": "Procesează Rezultat Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "updatedAt": "2025-06-17T10:30:00.000Z",
+  "versionId": "2"
+}
