@@ -1,0 +1,82 @@
+{
+  "id": "musicgpt_workflow",
+  "name": "🎵 Generează Muzică cu MusicGPT",
+  "description": "Workflow pentru generarea de muzică folosind MusicGPT local",
+  "version": 1,
+  "nodes": [
+    {
+      "parameters": {
+        "content": "// 🎵 Generează prompt pentru muzică copii\nconst moods = ['happy', 'playful', 'calm', 'energetic', 'dreamy'];\nconst instruments = ['piano', 'guitar', 'xylophone', 'flute', 'violin'];\nconst styles = ['children song', 'lullaby', 'nursery rhyme', 'playground music'];\n\nconst mood = moods[Math.floor(Math.random() * moods.length)];\nconst instrument = instruments[Math.floor(Math.random() * instruments.length)];\nconst style = styles[Math.floor(Math.random() * styles.length)];\n\nconst musicPrompt = {\n  mood: mood,\n  instruments: [instrument],\n  style: style,\n  duration: 30,\n  description: `Create a ${mood} ${style} with ${instrument}, 30 seconds, instrumental only`\n};\n\nconsole.log('🎼 Generated music prompt:', musicPrompt);\n\nreturn [{\n  json: {\n    musicPrompt: musicPrompt,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "generate_prompt",
+      "name": "Generează Prompt Muzical",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "content": "// 🎵 Construiește comanda MusicGPT\nconst musicPrompt = $json.musicPrompt;\nconst timestamp = Date.now();\nconst filename = `song_${timestamp}`;\n\n// Prompt optimizat pentru MusicGPT\nconst promptForMusicGPT = musicPrompt.description;\n\n// Comanda Docker pentru generarea muzicii\nconst dockerCommand = `docker run --rm -v /tmp/music:/output gabotechs/musicgpt --model small \"${promptForMusicGPT}\" --output /output/${filename}.wav --duration ${musicPrompt.duration}`;\n\nconsole.log('🎵 MusicGPT Command:', dockerCommand);\nconsole.log('📝 Prompt:', promptForMusicGPT);\n\nreturn [{\n  json: {\n    command: dockerCommand,\n    prompt: promptForMusicGPT,\n    filename: filename,\n    outputPath: `/tmp/music/${filename}.wav`,\n    duration: musicPrompt.duration,\n    model: 'small',\n    originalPrompt: musicPrompt\n  }\n}];"
+      },
+      "id": "prepare_musicgpt",
+      "name": "Pregătește Comanda MusicGPT",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "command": "={{ $json.command }}",
+        "options": {}
+      },
+      "id": "execute_musicgpt",
+      "name": "Execută Generarea Muzicii",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [750, 300]
+    },
+    {
+      "parameters": {
+        "content": "// 🎵 Verifică rezultatul generării\nconst command = $input.first().json.command;\nconst exitCode = $input.first().json.exitCode;\nconst stderr = $input.first().json.stderr;\nconst stdout = $input.first().json.stdout;\nconst filename = $input.first().json.filename;\nconst outputPath = $input.first().json.outputPath;\n\nif (exitCode === 0) {\n  console.log('✅ Muzica a fost generată cu succes!');\n  console.log('📁 Fișier:', outputPath);\n  \n  return [{\n    json: {\n      success: true,\n      message: 'Muzica generată cu succes!',\n      audioFile: outputPath,\n      filename: filename,\n      duration: $input.first().json.duration,\n      prompt: $input.first().json.prompt,\n      timestamp: new Date().toISOString()\n    }\n  }];\n} else {\n  console.log('❌ Eroare la generarea muzicii:');\n  console.log('Exit code:', exitCode);\n  console.log('Error:', stderr);\n  \n  return [{\n    json: {\n      success: false,\n      message: 'Eroare la generarea muzicii',\n      error: stderr,\n      exitCode: exitCode,\n      command: command\n    }\n  }];\n}"
+      },
+      "id": "check_result",
+      "name": "Verifică Rezultatul",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 300]
+    }  ],
+  "connections": {
+    "generate_prompt": {
+      "main": [
+        [
+          {
+            "node": "prepare_musicgpt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "prepare_musicgpt": {
+      "main": [
+        [
+          {
+            "node": "execute_musicgpt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "execute_musicgpt": {
+      "main": [
+        [
+          {
+            "node": "check_result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },\n  \"pinData\": {},\n  \"settings\": {\n    \"executionOrder\": \"v1\"\n  },\n  \"staticData\": null,\n  \"tags\": [\"music\", \"ai\", \"children\"],\n  \"triggerCount\": 0,\n  \"updatedAt\": \"2025-06-17T10:00:00.000Z\",\n  \"versionId\": \"1\"\n}

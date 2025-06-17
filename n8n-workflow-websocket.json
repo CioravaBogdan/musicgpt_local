@@ -1,0 +1,158 @@
+{
+  "name": "MusicGPT WebSocket Generator - Working",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "music-generator",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Generate UUIDs for the request\nconst crypto = require('crypto');\n\nconst generateRequest = {\n  \"GenerateAudioNewChat\": {\n    \"id\": crypto.randomUUID(),\n    \"chat_id\": crypto.randomUUID(),\n    \"prompt\": $input.json.prompt || \"peaceful acoustic guitar\",\n    \"secs\": parseInt($input.json.duration) || 15\n  }\n};\n\nreturn [{ json: generateRequest }];"
+      },
+      "id": "prepare-request",
+      "name": "Prepare WebSocket Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// WebSocket client for MusicGPT\nconst WebSocket = require('ws');\n\nreturn new Promise((resolve, reject) => {\n  const ws = new WebSocket('ws://localhost:8642/ws');\n  let responseReceived = false;\n  \n  const timeout = setTimeout(() => {\n    if (!responseReceived) {\n      ws.close();\n      reject(new Error('Timeout waiting for music generation'));\n    }\n  }, 120000); // 2 minutes timeout\n  \n  ws.on('open', () => {\n    console.log('WebSocket connected to MusicGPT');\n    ws.send(JSON.stringify($input.json));\n  });\n  \n  ws.on('message', (data) => {\n    try {\n      const response = JSON.parse(data.toString());\n      console.log('Received:', response);\n      \n      if (response.Generation && response.Generation.status === 'completed') {\n        responseReceived = true;\n        clearTimeout(timeout);\n        \n        resolve([{\n          json: {\n            status: 'success',\n            audio_url: `http://localhost:8642${response.Generation.audio_url}`,\n            generation_id: response.Generation.id,\n            request: $input.json\n          }\n        }]);\n        \n        ws.close();\n      } else if (response.Generation && response.Generation.status === 'failed') {\n        responseReceived = true;\n        clearTimeout(timeout);\n        reject(new Error(response.Generation.error || 'Generation failed'));\n        ws.close();\n      }\n      // Continue listening for other status updates\n    } catch (error) {\n      console.error('Error parsing WebSocket message:', error);\n    }\n  });\n  \n  ws.on('error', (error) => {\n    clearTimeout(timeout);\n    reject(error);\n  });\n  \n  ws.on('close', () => {\n    if (!responseReceived) {\n      clearTimeout(timeout);\n      reject(new Error('WebSocket connection closed unexpectedly'));\n    }\n  });\n});"
+      },
+      "id": "websocket-generate",
+      "name": "Generate Music via WebSocket",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "success_check",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-success",
+      "name": "Check Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"success\",\n  \"message\": \"Music generated successfully\",\n  \"audio_url\": \"{{ $json.audio_url }}\",\n  \"generation_id\": \"{{ $json.generation_id }}\",\n  \"timestamp\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {}
+      },
+      "id": "success-response",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"error\",\n  \"message\": \"Failed to generate music\",\n  \"error\": \"{{ $json.error || 'Unknown error occurred' }}\",\n  \"timestamp\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {
+          "responseCode": 500
+        }
+      },
+      "id": "error-response",
+      "name": "Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1120, 400]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare WebSocket Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare WebSocket Request": {
+      "main": [
+        [
+          {
+            "node": "Generate Music via WebSocket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Music via WebSocket": {
+      "main": [
+        [
+          {
+            "node": "Check Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Success": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "Music Generation",
+      "id": "music-gen"
+    }
+  ],
+  "triggerCount": 0,
+  "updatedAt": "2025-06-17T08:35:00.000Z",
+  "versionId": "1"
+}

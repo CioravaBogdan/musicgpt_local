@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # MusicGPT cu suport GPU - folosește imaginea pre-built pentru rapiditate
+  musicgpt:
+    image: gabotechs/musicgpt:latest  # Imaginea pre-built din Docker Hub
+    container_name: musicgpt
+    restart: unless-stopped
+    ports:
+      - "8642:8642"  # Port pentru UI și API
+    volumes:
+      - ./data:/root/.local/share/musicgpt  # Storage persistent pentru modele și audio
+      - ./output:/output  # Folder pentru fișierele audio generate
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - RUST_LOG=info
+    command: ["--ui-expose", "--gpu"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    networks:
+      - shared-network  # Conectează cu n8n
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8642 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Versiune CPU (pentru sisteme fără GPU sau backup)
+  musicgpt-cpu:
+    image: gabotechs/musicgpt:latest
+    container_name: musicgpt-cpu
+    restart: unless-stopped
+    ports:
+      - "8643:8642"  # Port diferit pentru a nu intra în conflict
+    volumes:
+      - ./data:/root/.local/share/musicgpt
+      - ./output:/output
+    environment:
+      - RUST_LOG=info
+    command: ["--ui-expose"]
+    networks:
+      - shared-network
+    profiles:
+      - cpu-only  # Activează doar dacă specifici profilul
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8642 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+networks:
+  shared-network:
+    driver: bridge  # Rețea locală pentru moment
+
+volumes:
+  musicgpt-data:
+    driver: local
