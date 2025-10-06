@@ -29,7 +29,7 @@ done
 FROM nvidia/cuda:12.6.2-cudnn-runtime-ubuntu24.04 as runner
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt update && apt install librust-alsa-sys-dev ca-certificates -y
+RUN apt update && apt install librust-alsa-sys-dev ca-certificates curl -y
 
 COPY --from=builder /usr/src/musicgpt/lib/* /usr/lib64/
 COPY --from=builder /usr/src/musicgpt/target/release/musicgpt /usr/bin/
